@@ -13,15 +13,39 @@ from app.core.config import settings
 # prepend crisis resources to a reply. This is not a clinical detector —
 # treat it as a first line of defense, not a substitute for real safety
 # infrastructure (human review, proper classifiers, etc.) before launch.
+# Multilingual crisis keywords: English, Hindi, Bengali, Hinglish, transliterations
 CRISIS_KEYWORDS = [
+    # English
     "suicide", "kill myself", "want to die", "end my life", "self harm", "self-harm",
+    "better off without me", "no reason to live", "can't go on", "want to sleep forever",
+    "wish i was dead", "immediate danger", "hurt myself", "take my own life",
+    
+    # Hindi (Devanagari)
+    "आत्महत्या", "मरना चाहता हूँ", "मरना चाहती हूँ", "खुद को खत्म", "जीने का कोई फायदा नहीं",
+    "जान देना", "सुसाइड", "मरने का मन", "खुद को नुकसान",
+
+    # Hinglish / Transliterated Hindi
+    "marna chahta", "marna chahti", "marne ka man", "suicide karna", "khud ko khatam",
+    "jaan dena", "jaan de dunga", "jaan de dungi", "zinda nahi rehna", "khatam kar lena",
+
+    # Bengali (Bengali script)
+    "আত্মহত্যা", "মরে যেতে চাই", "বাঁচার কোনো কারণ নেই", "নিজেকে শেষ", "মরে যাওয়া",
+    "নিজেকে আঘাত",
+
+    # Transliterated Bengali
+    "more jete chai", "attomhotta", "nijeke shesh", "banchte chai na", "bachte chai na"
 ]
 
 CRISIS_RESOURCE_MESSAGE = (
     "I want to pause here — it sounds like you might be going through something really "
     "heavy right now. If you're in immediate danger, please contact your local emergency "
-    "number. You can also reach a crisis line for support, such as 988 (Suicide & Crisis "
-    "Lifeline, US) or a local equivalent. You don't have to go through this alone."
+    "services immediately.\n\n"
+    "Indian Crisis Support Resources:\n"
+    "- Emergency (Police/Ambulance): 112\n"
+    "- Tele-MANAS (24/7 Mental Health): 14416 or 1800-891-4416\n"
+    "- Women Helpline: 181\n"
+    "- Child Helpline: 1098\n\n"
+    "You don't have to go through this alone. Please reach out to someone who can help."
 )
 
 SYSTEM_PROMPT = (

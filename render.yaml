@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: aurevia-backend
+    runtime: python
+    plan: free
+    rootDir: aurevia-backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /ready
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false
+      - key: AI_SERVICE_URL
+        sync: false
+      - key: AI_SERVICE_API_KEY
+        sync: false
+      - key: AI_INFERENCE_REQUIRED
+        value: "false"
+      - key: AI_API_KEY
+        sync: false
+      - key: REDIS_URL
+        sync: false
