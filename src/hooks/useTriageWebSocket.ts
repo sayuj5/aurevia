@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { getAuthToken, getWsBaseUrl } from '../api/client'
 import { useStore } from '../store/useStore'
-
-const DEFAULT_TRIAGE_WS_URL = 'ws://localhost:8080/ws/triage'
 
 export type TriageConnectionState = 'connecting' | 'live' | 'offline'
 
@@ -16,22 +15,25 @@ interface TriageSocketMessage {
   payload: RiskEscalationPayload | Record<string, unknown>
 }
 
-// Connects to the FastAPI real-time hub (/ws/triage). On a RISK_ESCALATION
-// message it updates the shared case store directly, so the Dashboard's
-// score/tier and Case Management's row update live without a page refresh.
-// Falls back to "offline" gracefully if the backend isn't running yet —
-// expected during hackathon dev — the dashboard just keeps showing the
-// last fetched data either way.
-export function useTriageWebSocket(url = import.meta.env.VITE_TRIAGE_WS_URL ?? DEFAULT_TRIAGE_WS_URL) {
-  const [status, setStatus] = useState<TriageConnectionState>('connecting')
+export function useTriageWebSocket(customBaseUrl?: string) {
+  const isAuthenticated = useStore((s) => s.isAuthenticated)
+  const [status, setStatus] = useState<TriageConnectionState>('offline')
   const socketRef = useRef<WebSocket | null>(null)
   const updateCaseRisk = useStore((s) => s.updateCaseRisk)
   const addLiveNotification = useStore((s) => s.addLiveNotification)
 
   useEffect(() => {
-    let socket: WebSocket
+    const token = getAuthToken()
+    if (!isAuthenticated || !token) {
+      return
+    }
+
+    const base = (customBaseUrl || getWsBaseUrl()).replace(/\/+$/, '')
+    const wsUrl = `${base}/api/v1/ws?token=${encodeURIComponent(token)}`
+
+    let socket: WebSocket | null = null
     try {
-      socket = new WebSocket(url)
+      socket = new WebSocket(wsUrl)
       socketRef.current = socket
 
       socket.onopen = () => setStatus('live')
@@ -53,14 +55,14 @@ export function useTriageWebSocket(url = import.meta.env.VITE_TRIAGE_WS_URL ?? D
       socket.onerror = () => setStatus('offline')
       socket.onclose = () => setStatus('offline')
     } catch {
-      setStatus('offline')
+      // Connection creation failed
     }
 
     return () => {
-      socketRef.current?.close()
+      socket?.close()
       socketRef.current = null
     }
-  }, [url, updateCaseRisk, addLiveNotification])
+  }, [customBaseUrl, isAuthenticated, updateCaseRisk, addLiveNotification])
 
   return status
 }

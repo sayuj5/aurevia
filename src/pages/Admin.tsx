@@ -1,9 +1,64 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { UserPlus } from 'lucide-react'
+import { apiFetch, IS_DEMO_MODE } from '../api/client'
 import { mockUsers, type AppUser } from '../data/mockUsers'
 
+interface BackendUser {
+  id: string
+  email: string
+  display_name: string | null
+  role: string
+}
+
 export function Admin() {
-  const [users, setUsers] = useState<AppUser[]>(mockUsers)
+  const [users, setUsers] = useState<AppUser[]>(IS_DEMO_MODE ? mockUsers : [])
+  const [isLoading, setIsLoading] = useState(!IS_DEMO_MODE)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (IS_DEMO_MODE) return
+    let cancelled = false
+    apiFetch<BackendUser[]>('/users')
+      .then((rows) => {
+        if (cancelled) return
+        setUsers(
+          rows.map((u) => ({
+            id: u.id,
+            name: u.display_name || u.email,
+            email: u.email,
+            role: (u.role as AppUser['role']) || 'Counsellor',
+            district: '—',
+            caseload: 0,
+            status: 'active',
+          }))
+        )
+        setIsLoading(false)
+      })
+      .catch((err) => {
+        if (cancelled) return
+        setError(err instanceof Error ? err.message : 'Unable to load users.')
+        setIsLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const updateRole = async (id: string, role: string) => {
+    setError('')
+    if (!IS_DEMO_MODE) {
+      try {
+        await apiFetch(`/users/${encodeURIComponent(id)}/role`, {
+          method: 'PATCH',
+          body: JSON.stringify({ role }),
+        })
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to update role.')
+        return
+      }
+    }
+    setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, role: role as AppUser['role'] } : u)))
+  }
 
   const toggleStatus = (id: string) => {
     setUsers((prev) =>
@@ -23,6 +78,13 @@ export function Admin() {
         </button>
       </div>
 
+      {error && <p className="mb-4 text-xs text-[var(--color-brick)]">{error}</p>}
+
+      {isLoading ? (
+        <div className="rounded-2xl border border-[var(--color-border)] bg-white/60 p-8 text-center text-sm text-[var(--color-ink-soft)]">
+          Loading accounts…
+        </div>
+      ) : (
       <div className="rounded-2xl border border-[var(--color-border)] bg-white/60 overflow-hidden">
         <table className="w-full text-sm">
           <thead>
@@ -41,9 +103,17 @@ export function Admin() {
                 <td className="px-5 py-3 font-medium">{u.name}</td>
                 <td className="px-5 py-3 text-[var(--color-ink-soft)]">{u.email}</td>
                 <td className="px-5 py-3">
-                  <span className="text-xs px-2 py-0.5 rounded-full bg-[var(--color-sage)]/15 text-[var(--color-sage)] font-medium">
-                    {u.role}
-                  </span>
+                  <select
+                    value={u.role}
+                    onChange={(e) => void updateRole(u.id, e.target.value)}
+                    className="text-xs px-2 py-1 rounded-full bg-[var(--color-sage)]/15 text-[var(--color-sage)] font-medium border-0 outline-none cursor-pointer"
+                  >
+                    <option value="citizen">citizen</option>
+                    <option value="counselor">counselor</option>
+                    <option value="doctor">doctor</option>
+                    <option value="police">police</option>
+                    <option value="admin">admin</option>
+                  </select>
                 </td>
                 <td className="px-5 py-3 text-[var(--color-ink-soft)]">{u.district}</td>
                 <td className="px-5 py-3 font-mono">{u.caseload}</td>
@@ -64,6 +134,7 @@ export function Admin() {
           </tbody>
         </table>
       </div>
+      )}
     </div>
   )
 }

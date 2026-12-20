@@ -45,7 +45,7 @@ export function Dashboard() {
   const selected = cases.find((c) => c.id === selectedId) ?? cases[0]
   const alertCount = cases.filter((c) => c.awaitingReview).length
 
-  if (isLoading || cases.length === 0) {
+  if (isLoading) {
     return (
       <div className="min-h-screen bg-[var(--color-paper)] flex items-center justify-center">
         <p className="text-sm text-[var(--color-ink-soft)]">Loading case queue...</p>
@@ -53,10 +53,18 @@ export function Dashboard() {
     )
   }
 
-  if (isError || !selected) {
+  if (isError) {
     return (
       <div className="min-h-screen bg-[var(--color-paper)] flex items-center justify-center">
         <p className="text-sm text-[var(--color-brick)]">Unable to load the case queue.</p>
+      </div>
+    )
+  }
+
+  if (cases.length === 0 || !selected) {
+    return (
+      <div className="min-h-screen bg-[var(--color-paper)] flex items-center justify-center">
+        <p className="text-sm text-[var(--color-ink-soft)]">No active cases assigned yet.</p>
       </div>
     )
   }

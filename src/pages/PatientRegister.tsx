@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, ShieldCheck } from 'lucide-react'
-import { useAuth } from '../lib/auth'
+import { apiFetch, setAuthToken } from '../api/client'
+import { useStore } from '../store/useStore'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import { Label } from '../components/ui/label'
@@ -9,23 +10,51 @@ import { Label } from '../components/ui/label'
 export function PatientRegister() {
   const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' })
   const [error, setError] = useState('')
-  const { login } = useAuth()
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const login = useStore((state) => state.login)
   const navigate = useNavigate()
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!form.name || !form.email || !form.password) {
       setError('Fill in every field to create your account.')
+      return
+    }
+    if (form.password.length < 8) {
+      setError('Password must be at least 8 characters.')
       return
     }
     if (form.password !== form.confirm) {
       setError('Passwords do not match.')
       return
     }
-    // Placeholder for POST /api/v1/auth/register — creates the account and
-    // issues a JWT per the OAuth2 + JWT spec in the backend docs.
-    login(form.email, 'citizen')
-    navigate('/assessment')
+
+    setError('')
+    setIsSubmitting(true)
+    const normalizedEmail = form.email.trim().toLowerCase()
+    try {
+      await apiFetch('/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: normalizedEmail,
+          password: form.password,
+          display_name: form.name.trim(),
+        }),
+      })
+
+      const tokenRes = await apiFetch<{ access_token: string; role: string }>('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email: normalizedEmail, password: form.password }),
+      })
+
+      setAuthToken(tokenRes.access_token)
+      login(normalizedEmail, tokenRes.role)
+      navigate('/assessment', { replace: true })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Registration failed. Please try again.')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -79,7 +108,9 @@ export function PatientRegister() {
 
           {error && <p className="text-xs text-[var(--color-brick)]">{error}</p>}
 
-          <Button type="submit" className="mt-2">Create account</Button>
+          <Button type="submit" className="mt-2" disabled={isSubmitting}>
+            {isSubmitting ? 'Creating account…' : 'Create account'}
+          </Button>
         </form>
 
         <p className="text-center text-xs text-[var(--color-ink-soft)] mt-6">

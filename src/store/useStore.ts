@@ -1,10 +1,12 @@
 import { create } from 'zustand'
+import { apiFetch, clearAuthToken, getAuthToken } from '../api/client'
 import type { CaseRecord } from '../data/mockCases'
 import type { NotificationItem } from '../data/mockUsers'
 
-type AuthRole = 'counselor' | 'police' | 'citizen' | null
+export type AuthRole = 'counselor' | 'doctor' | 'police' | 'citizen' | 'admin' | null
 
 interface AuthUser {
+  id?: string
   email: string
   role: AuthRole
 }
@@ -27,12 +29,22 @@ interface NotificationSlice {
 interface AuthSessionSlice {
   user: AuthUser | null
   isAuthenticated: boolean
-  login: (email: string, role: string) => void
+  isHydrating: boolean
+  login: (email: string, role: string, id?: string) => void
   logout: () => void
+  hydrateSession: () => Promise<void>
 }
 
 const normalizeRole = (role: string): Exclude<AuthRole, null> | null => {
-  if (role === 'counselor' || role === 'police' || role === 'citizen') return role
+  if (
+    role === 'counselor' ||
+    role === 'doctor' ||
+    role === 'police' ||
+    role === 'citizen' ||
+    role === 'admin'
+  ) {
+    return role
+  }
   return null
 }
 
@@ -43,6 +55,7 @@ export const useStore = create<AppStoreState>((set) => ({
   notifications: [],
   user: null,
   isAuthenticated: false,
+  isHydrating: Boolean(getAuthToken()),
 
   setCases: (cases) => set({ cases }),
 
@@ -75,15 +88,40 @@ export const useStore = create<AppStoreState>((set) => ({
       notifications: state.notifications.map((n) => ({ ...n, read: true })),
     })),
 
-  login: (email, role) =>
+  login: (email, role, id) =>
     set({
-      user: { email, role: normalizeRole(role) },
+      user: { id, email, role: normalizeRole(role) },
       isAuthenticated: true,
+      isHydrating: false,
     }),
 
-  logout: () =>
+  logout: () => {
+    clearAuthToken()
     set({
       user: null,
       isAuthenticated: false,
-    }),
+      isHydrating: false,
+      cases: [],
+      notifications: [],
+    })
+  },
+
+  hydrateSession: async () => {
+    const token = getAuthToken()
+    if (!token) {
+      set({ user: null, isAuthenticated: false, isHydrating: false })
+      return
+    }
+    try {
+      const me = await apiFetch<{ id: string; email: string; role: string }>('/users/me')
+      set({
+        user: { id: me.id, email: me.email, role: normalizeRole(me.role) },
+        isAuthenticated: true,
+        isHydrating: false,
+      })
+    } catch {
+      clearAuthToken()
+      set({ user: null, isAuthenticated: false, isHydrating: false })
+    }
+  },
 }))

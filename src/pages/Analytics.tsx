@@ -1,21 +1,9 @@
+import { useQuery } from '@tanstack/react-query'
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
   PieChart, Pie, Cell, LineChart, Line,
 } from 'recharts'
-import { mockCases, tierMeta } from '../data/mockCases'
-
-const tierCounts = (['critical', 'high', 'moderate', 'low'] as const).map((t) => ({
-  tier: tierMeta[t].label,
-  count: mockCases.filter((c) => c.tier === t).length,
-  color: tierMeta[t].color,
-}))
-
-const districtCounts = Object.entries(
-  mockCases.reduce<Record<string, number>>((acc, c) => {
-    acc[c.district] = (acc[c.district] ?? 0) + 1
-    return acc
-  }, {})
-).map(([district, count]) => ({ district, count }))
+import { fetchCases, tierMeta } from '../api/cases'
 
 const monthlyTrend = [
   { month: 'Mar', avgScore: 41 },
@@ -27,8 +15,35 @@ const monthlyTrend = [
 ]
 
 export function Analytics() {
-  const avgScore = Math.round(mockCases.reduce((s, c) => s + c.score, 0) / mockCases.length)
-  const criticalCount = mockCases.filter((c) => c.tier === 'critical').length
+  const { data: cases = [], isLoading, isError } = useQuery({
+    queryKey: ['cases'],
+    queryFn: fetchCases,
+  })
+
+  if (isLoading) {
+    return <div className="p-6 md:p-10 text-sm text-[var(--color-ink-soft)]">Loading analytics…</div>
+  }
+
+  if (isError) {
+    return <div className="p-6 md:p-10 text-sm text-[var(--color-brick)]">Unable to load analytics data.</div>
+  }
+
+  const tierCounts = (['critical', 'high', 'moderate', 'low'] as const).map((t) => ({
+    tier: tierMeta[t].label,
+    count: cases.filter((c) => c.tier === t).length,
+    color: tierMeta[t].color,
+  }))
+
+  const districtCounts = Object.entries(
+    cases.reduce<Record<string, number>>((acc, c) => {
+      const dist = c.district || 'Unknown'
+      acc[dist] = (acc[dist] ?? 0) + 1
+      return acc
+    }, {})
+  ).map(([district, count]) => ({ district, count }))
+
+  const avgScore = cases.length > 0 ? Math.round(cases.reduce((s, c) => s + c.score, 0) / cases.length) : 0
+  const criticalCount = cases.filter((c) => c.tier === 'critical').length
 
   return (
     <div className="p-6 md:p-10">
@@ -38,7 +53,7 @@ export function Analytics() {
       <div className="grid grid-cols-3 gap-4 mb-6">
         <div className="rounded-2xl border border-[var(--color-border)] bg-white/60 p-5">
           <p className="text-xs text-[var(--color-ink-soft)] mb-1">Active cases</p>
-          <p className="font-mono text-3xl font-medium">{mockCases.length}</p>
+          <p className="font-mono text-3xl font-medium">{cases.length}</p>
         </div>
         <div className="rounded-2xl border border-[var(--color-border)] bg-white/60 p-5">
           <p className="text-xs text-[var(--color-ink-soft)] mb-1">Average risk score</p>

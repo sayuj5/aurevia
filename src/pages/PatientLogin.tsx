@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, ShieldCheck } from 'lucide-react'
+import { apiFetch, setAuthToken } from '../api/client'
 import { useStore } from '../store/useStore'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
@@ -11,30 +12,40 @@ export function PatientLogin() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const login = useStore((state) => state.login)
   const navigate = useNavigate()
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!email) {
-      setError('Enter your email to continue.')
+    if (!email || !password) {
+      setError('Enter your email and password to continue.')
       return
     }
 
-    const normalizedEmail = email.trim().toLowerCase()
-    let role: 'counselor' | 'police' | 'citizen' = 'citizen'
+    setError('')
+    setIsSubmitting(true)
+    try {
+      const normalizedEmail = email.trim().toLowerCase()
+      const data = await apiFetch<{ access_token: string; role: string }>('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email: normalizedEmail, password }),
+      })
 
-    if (normalizedEmail === 's.kulkarni@aurevia.org') role = 'counselor'
-    else if (normalizedEmail === 'r.singh@aurevia.org') role = 'police'
+      setAuthToken(data.access_token)
+      login(normalizedEmail, data.role)
 
-    login(normalizedEmail, role)
+      if (data.role === 'citizen') {
+        navigate('/assessment', { replace: true })
+        return
+      }
 
-    if (role === 'citizen') {
-      navigate('/assessment', { replace: true })
-      return
+      navigate('/dashboard', { replace: true })
+    } catch {
+      setError('Invalid credentials or unable to reach server.')
+    } finally {
+      setIsSubmitting(false)
     }
-
-    navigate('/dashboard', { replace: true })
   }
 
   return (
@@ -81,7 +92,9 @@ export function PatientLogin() {
 
             {error && <p className="text-xs text-[var(--color-brick)]">{error}</p>}
 
-            <Button type="submit" className="mt-2">Sign in</Button>
+            <Button type="submit" className="mt-2" disabled={isSubmitting}>
+              {isSubmitting ? 'Signing in…' : 'Sign in'}
+            </Button>
 
             <p className="text-center text-xs text-[var(--color-ink-soft)]">
               First time here?{' '}

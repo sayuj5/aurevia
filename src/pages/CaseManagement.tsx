@@ -1,8 +1,9 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { FileText } from 'lucide-react'
-import { fetchCases, tierMeta, type CaseRecord } from '../api/cases'
+import { fetchCases, tierMeta, updateCaseApi, type CaseRecord } from '../api/cases'
+import { IS_DEMO_MODE } from '../api/client'
 import { mockUsers } from '../data/mockUsers'
 import { useStore } from '../store/useStore'
 
@@ -13,10 +14,9 @@ const statusMeta: Record<CaseRecord['status'], { label: string; className: strin
 }
 
 export function CaseManagement() {
-  const { data } = useQuery({ queryKey: ['cases'], queryFn: fetchCases })
+  const { data, isLoading, isError } = useQuery({ queryKey: ['cases'], queryFn: fetchCases })
+  const [actionError, setActionError] = useState('')
 
-  // Same shared store the Dashboard reads from — editing status/assignee
-  // here is immediately visible on the Dashboard too, and vice versa.
   const cases = useStore((s) => s.cases)
   const setCases = useStore((s) => s.setCases)
   const updateStatus = useStore((s) => s.updateCaseStatus)
@@ -26,7 +26,31 @@ export function CaseManagement() {
     if (data) setCases(data)
   }, [data, setCases])
 
-  const counsellors = mockUsers.filter((u) => u.role !== 'Admin')
+  const counsellors = IS_DEMO_MODE ? mockUsers.filter((u) => u.role !== 'Admin') : []
+
+  const handleStatusChange = async (caseId: string, nextStatus: CaseRecord['status']) => {
+    setActionError('')
+    updateStatus(caseId, nextStatus)
+    if (!IS_DEMO_MODE) {
+      try {
+        await updateCaseApi(caseId, { status: nextStatus })
+      } catch (err) {
+        setActionError(err instanceof Error ? err.message : 'Failed to update case status.')
+      }
+    }
+  }
+
+  const handleAssigneeChange = async (caseId: string, nextAssignee: string) => {
+    setActionError('')
+    updateAssignee(caseId, nextAssignee)
+    if (!IS_DEMO_MODE && nextAssignee) {
+      try {
+        await updateCaseApi(caseId, { assigned_to: nextAssignee })
+      } catch (err) {
+        setActionError(err instanceof Error ? err.message : 'Failed to assign case.')
+      }
+    }
+  }
 
   return (
     <div className="p-6 md:p-10">
@@ -37,6 +61,23 @@ export function CaseManagement() {
         </div>
       </div>
 
+      {actionError && (
+        <p className="mb-4 text-xs text-[var(--color-brick)]">{actionError}</p>
+      )}
+
+      {isLoading ? (
+        <div className="rounded-2xl border border-[var(--color-border)] bg-white/60 p-8 text-center text-sm text-[var(--color-ink-soft)]">
+          Loading cases…
+        </div>
+      ) : isError ? (
+        <div className="rounded-2xl border border-[var(--color-border)] bg-white/60 p-8 text-center text-sm text-[var(--color-brick)]">
+          Unable to load cases. Please check your connection and permissions.
+        </div>
+      ) : cases.length === 0 ? (
+        <div className="rounded-2xl border border-[var(--color-border)] bg-white/60 p-8 text-center text-sm text-[var(--color-ink-soft)]">
+          No cases available.
+        </div>
+      ) : (
       <div className="rounded-2xl border border-[var(--color-border)] bg-white/60 overflow-hidden">
         <table className="w-full text-sm">
           <thead>
@@ -65,7 +106,7 @@ export function CaseManagement() {
                 <td className="px-5 py-3">
                   <select
                     value={c.status}
-                    onChange={(e) => updateStatus(c.id, e.target.value as CaseRecord['status'])}
+                    onChange={(e) => void handleStatusChange(c.id, e.target.value as CaseRecord['status'])}
                     className={`text-xs font-medium rounded-full px-2.5 py-1 border-0 outline-none cursor-pointer ${statusMeta[c.status].className}`}
                   >
                     <option value="open">Open</option>
@@ -76,7 +117,7 @@ export function CaseManagement() {
                 <td className="px-5 py-3">
                   <select
                     value={c.assignedTo ?? ''}
-                    onChange={(e) => updateAssignee(c.id, e.target.value)}
+                    onChange={(e) => void handleAssigneeChange(c.id, e.target.value)}
                     className="text-xs rounded-lg border border-[var(--color-border)] bg-white px-2 py-1 outline-none focus:border-[var(--color-sage)]"
                   >
                     <option value="">Unassigned</option>
@@ -98,6 +139,7 @@ export function CaseManagement() {
           </tbody>
         </table>
       </div>
+      )}
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ArrowLeft, ArrowRight, Mic, Type, Check } from 'lucide-react'
+import { apiFetch } from '../api/client'
 import { VoiceRecorder } from '../components/VoiceRecorder'
 import { Button } from "@/components/ui/button";
 // translation dictionary
@@ -87,6 +88,28 @@ export function Assessment() {
   const [answers, setAnswers] = useState<string[]>(['', '', ''])
   const [incidentNote, setIncidentNote] = useState('')
   const [questionIndex, setQuestionIndex] = useState(0)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState('')
+
+  const submitAssessment = async () => {
+    setSubmitError('')
+    setIsSubmitting(true)
+    try {
+      await apiFetch('/assessment', {
+        method: 'POST',
+        body: JSON.stringify({
+          responses: answers.filter((a) => a.trim() !== ''),
+          incident_note: incidentNote,
+          language: lang,
+        }),
+      })
+      goNext()
+    } catch (e) {
+      setSubmitError(e instanceof Error ? e.message : 'Failed to submit assessment. Please try again.')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
 
   const idx = steps.indexOf(step)
   const goNext = () => setStep(steps[Math.min(idx + 1, steps.length - 1)])
@@ -277,15 +300,19 @@ export function Assessment() {
                 placeholder={t.notePlaceholder}
                 className="w-full min-h-40 resize-y rounded-2xl border border-[var(--color-border)] bg-white/60 p-4 text-[var(--color-ink)] outline-none transition focus:border-[var(--color-sage)] focus:ring-2 focus:ring-[var(--color-sage)]/20"
               />
+              {submitError && (
+                <p className="mt-3 text-sm text-[var(--color-brick)]">{submitError}</p>
+              )}
               <div className="flex justify-between mt-10">
-                <button onClick={goBack} className="inline-flex items-center gap-2 text-sm text-[var(--color-ink-soft)] hover:text-[var(--color-ink)] font-medium">
+                <button onClick={goBack} disabled={isSubmitting} className="inline-flex items-center gap-2 text-sm text-[var(--color-ink-soft)] hover:text-[var(--color-ink)] font-medium disabled:opacity-50">
                   <ArrowLeft className="w-4 h-4" /> {t.btnBack}
                 </button>
                 <button
-                  onClick={goNext}
-                  className="inline-flex items-center gap-2 bg-[var(--color-ink)] text-white px-6 py-3 rounded-full hover:bg-[var(--color-sage)] transition-colors"
+                  onClick={submitAssessment}
+                  disabled={isSubmitting}
+                  className="inline-flex items-center gap-2 bg-[var(--color-ink)] text-white px-6 py-3 rounded-full hover:bg-[var(--color-sage)] transition-colors disabled:opacity-60"
                 >
-                  {t.btnContinue} <ArrowRight className="w-4 h-4" />
+                  {isSubmitting ? 'Submitting…' : t.btnContinue} <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
             </div>

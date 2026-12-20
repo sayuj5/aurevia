@@ -1,19 +1,31 @@
 import { Link, useParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Sparkles } from 'lucide-react'
-import { tierMeta } from '../data/mockCases'
+import { fetchCaseById, tierMeta } from '../api/cases'
 import { useStore } from '../store/useStore'
 
 export function ReportView() {
   const { id } = useParams()
-  // Reads from the same shared store as Dashboard/Case Management, so a
-  // live score update or status change is reflected here too.
   const cases = useStore((s) => s.cases)
-  const c = cases.find((c) => c.id === id) ?? cases[0]
+  const cached = cases.find((item) => item.id === id)
 
-  if (!c) {
+  const { data: fetched, isLoading, isError } = useQuery({
+    queryKey: ['case', id],
+    queryFn: () => fetchCaseById(id!),
+    enabled: Boolean(id) && !cached,
+  })
+
+  const c = cached ?? fetched
+
+  if (isLoading && !c) {
     return <div className="p-10 text-sm text-[var(--color-ink-soft)]">Loading report…</div>
   }
-  const maxContribution = Math.max(...c.featureAttribution.map((f) => f.contribution))
+
+  if (isError || !c) {
+    return <div className="p-10 text-sm text-[var(--color-brick)]">Case report not found or unauthorized.</div>
+  }
+
+  const maxContribution = Math.max(0.01, ...c.featureAttribution.map((f) => f.contribution))
 
   return (
     <div className="p-6 md:p-10 max-w-3xl">
@@ -47,9 +59,9 @@ export function ReportView() {
       </div>
 
       <div className="rounded-2xl border border-[var(--color-border)] bg-white/60 p-6">
-        <h2 className="text-sm font-medium mb-1">Why this score — feature attribution</h2>
+        <h2 className="text-sm font-medium mb-1">Illustrative Feature Contribution</h2>
         <p className="text-xs text-[var(--color-ink-soft)] mb-5">
-          Ranked by contribution to the final risk score (SHAP values).
+          Ranked by approximate contribution to the risk score (Actual SHAP attribution: PLANNED).
         </p>
 
         <div className="flex flex-col gap-4">

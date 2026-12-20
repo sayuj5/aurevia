@@ -11,13 +11,14 @@ import {
   LogOut,
 } from 'lucide-react'
 import { useAuth } from '../lib/auth'
+import { IS_DEMO_MODE } from '../api/client'
 import { mockNotifications } from '../data/mockUsers'
 const NAV_ITEMS = [
-  { to: '/dashboard', label: 'Triage Queue', icon: LayoutDashboard, roles: ['counselor', 'police', 'admin'] },
-  { to: '/cases', label: 'Case Management', icon: FolderKanban, roles: ['counselor', 'police', 'admin'] },
-  { to: '/analytics', label: 'Analytics', icon: BarChart3, roles: ['counselor', 'police', 'admin'] },
-  { to: '/map', label: 'Incident Map', icon: Map, roles: ['counselor', 'police', 'admin'] },
-  { to: '/notifications', label: 'Notifications', icon: Bell, roles: ['counselor', 'police', 'admin'] },
+  { to: '/dashboard', label: 'Triage Queue', icon: LayoutDashboard, roles: ['counselor', 'doctor', 'police', 'admin'] },
+  { to: '/cases', label: 'Case Management', icon: FolderKanban, roles: ['counselor', 'doctor', 'police', 'admin'] },
+  { to: '/analytics', label: 'Analytics', icon: BarChart3, roles: ['counselor', 'doctor', 'police', 'admin'] },
+  { to: '/map', label: 'Incident Map', icon: Map, roles: ['counselor', 'doctor', 'police', 'admin'] },
+  { to: '/notifications', label: 'Notifications', icon: Bell, roles: ['counselor', 'doctor', 'police', 'admin'] },
   { to: '/admin', label: 'Admin', icon: ShieldCheck, roles: ['admin'] },
 ]
 
@@ -31,11 +32,8 @@ export function AppShell() {
   const isMainPage = location.pathname === '/' || location.pathname === '/dashboard';
   const unread = notifications.filter((n) => !n.read).length
 
-  // Seed once here (not in Notifications.tsx) so the sidebar badge is
-  // correct the moment a counsellor logs in, before they've even opened
-  // the Notifications page.
   useEffect(() => {
-    if (notifications.length === 0) setNotifications(mockNotifications)
+    if (IS_DEMO_MODE && notifications.length === 0) setNotifications(mockNotifications)
   }, [notifications.length, setNotifications])
 
   const handleLogout = () => {
@@ -87,7 +85,7 @@ export function AppShell() {
         </nav>
 
         <div className="px-5 py-4 border-t border-[var(--color-border)]">
-          <p className="text-sm font-medium">{user?.name ?? 'Guest'}</p>
+          <p className="text-sm font-medium">{user?.email ?? 'Guest'}</p>
           <p className="text-xs text-[var(--color-ink-soft)] mb-3">{user?.role ?? ''}</p>
           <button
             onClick={handleLogout}
