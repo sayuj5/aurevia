@@ -16,6 +16,11 @@ import { Analytics } from './pages/Analytics'
 import { MapView } from './pages/MapView'
 import { Notifications } from './pages/Notifications'
 import { Admin } from './pages/Admin'
+import { PatientDashboard } from './pages/PatientDashboard'
+import { PatientAssessmentDetail } from './pages/PatientAssessmentDetail'
+import { Journal } from './pages/Journal'
+import { AuditLogs } from './pages/AuditLogs'
+import { ChangePassword } from './pages/ChangePassword'
 
 export default function App() {
   const hydrateSession = useStore((state) => state.hydrateSession)
@@ -31,10 +36,23 @@ export default function App() {
           <Route path="/" element={<Landing />} />
           <Route path="/login" element={<PatientLogin />} />
           <Route path="/register" element={<PatientRegister />} />
+          <Route element={<ProtectedRoute />}>
+            <Route path="/change-password" element={<ChangePassword />} />
+          </Route>
 
           <Route element={<ProtectedRoute allowedRoles={['citizen', 'counselor', 'doctor', 'police', 'admin']} />}>
-            <Route path="/assessment" element={<Assessment />} />
-            <Route path="/chat" element={<Chat />} />
+            <Route element={<AppShell />}>
+              <Route path="/assessment" element={<Assessment />} />
+              <Route path="/chat" element={<Chat />} />
+            </Route>
+          </Route>
+
+          <Route element={<ProtectedRoute allowedRoles={['citizen']} />}>
+            <Route element={<AppShell />}>
+              <Route path="/patient/dashboard" element={<PatientDashboard />} />
+              <Route path="/patient/assessments/:id" element={<PatientAssessmentDetail />} />
+              <Route path="/journal" element={<Journal />} />
+            </Route>
           </Route>
 
           <Route element={<ProtectedRoute allowedRoles={['counselor', 'doctor', 'police', 'admin']} />}>
@@ -51,6 +69,7 @@ export default function App() {
           <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
             <Route element={<AppShell />}>
               <Route path="/admin" element={<Admin />} />
+              <Route path="/admin/audit-logs" element={<AuditLogs />} />
             </Route>
           </Route>
         </Routes>

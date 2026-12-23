@@ -127,11 +127,21 @@ async def submit_assessment(
     db.add(risk_assessment)
 
     if risk_result["tier"] in ["high", "critical"]:
-        alert = Alert(
-            case_id=active_case.id,
-            message=f"Urgent review required: {risk_result['tier'].upper()} risk detected.",
+        existing_alert = (
+            db.query(Alert)
+            .filter(Alert.assessment_id == assessment.id)
+            .first()
         )
-        db.add(alert)
+        if not existing_alert:
+            alert = Alert(
+                case_id=active_case.id,
+                assessment_id=assessment.id,
+                tier=risk_result["tier"],
+                status="new",
+                message=f"Urgent review required: {risk_result['tier'].upper()} risk detected.",
+                is_read=False,
+            )
+            db.add(alert)
 
     db.commit()
 
@@ -152,6 +162,7 @@ async def submit_assessment(
 
     return CaseResponse(
         id=active_case.id,
+        assessment_id=assessment.id,
         code=active_case.code,
         score=risk_result["score"],
         tier=risk_result["tier"],

@@ -27,8 +27,12 @@ export function ProtectedRoute({ allowedRoles, children }: ProtectedRouteProps) 
     return <Navigate to="/login" replace state={{ from: location.pathname }} />
   }
 
+  if (user.mustChangePassword && location.pathname !== '/change-password') {
+    return <Navigate to="/change-password" replace />
+  }
+
   if (allowedRoles && (!user.role || !allowedRoles.includes(user.role))) {
-    return <Navigate to={user.role === 'citizen' ? '/assessment' : '/dashboard'} replace />
+    return <Navigate to={user.role === 'citizen' ? '/patient/dashboard' : '/dashboard'} replace />
   }
 
   return children ? <>{children}</> : <Outlet />

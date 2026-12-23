@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.api import assessment, auth, cases, chat, journal, users
+from app.api import admin, alerts, assessment, auth, cases, chat, followups, journal, notes, patient, users
 from app.api.websocket import router as websocket_router
 from app.cache.redis_client import redis_manager
 from app.core.config import settings
@@ -54,6 +54,11 @@ app.include_router(journal.router)
 app.include_router(chat.router)
 app.include_router(assessment.router)
 app.include_router(cases.router)
+app.include_router(patient.router)
+app.include_router(alerts.router)
+app.include_router(followups.router)
+app.include_router(notes.router)
+app.include_router(admin.router)
 
 
 @app.get("/health", tags=["health"])

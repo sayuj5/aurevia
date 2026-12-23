@@ -1,2 +1,26 @@
 node_modules/
 dist/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Python environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Databases & local audio/data
+*.db
+*.sqlite
+*.sqlite3
+data/
+*.wav
+*.mp3
+*.ogg
+*.m4a
+*.flac
+

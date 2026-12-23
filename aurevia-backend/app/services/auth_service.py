@@ -10,15 +10,18 @@ class AuthError(Exception):
 
 
 def register_user(db: Session, payload: UserCreate) -> User:
-    existing = db.query(User).filter(User.email == payload.email).first()
+    normalized_email = payload.email.strip().lower()
+    existing = db.query(User).filter(User.email == normalized_email).first()
     if existing:
         raise AuthError("An account with this email already exists.")
 
     user = User(
-        email=payload.email,
+        email=normalized_email,
         hashed_password=hash_password(payload.password),
         role="citizen",
-        display_name=payload.display_name,
+        display_name=payload.display_name.strip() if payload.display_name else None,
+        is_active=True,
+        must_change_password=False,
     )
     db.add(user)
     db.commit()
@@ -27,8 +30,9 @@ def register_user(db: Session, payload: UserCreate) -> User:
 
 
 def authenticate_user(db: Session, email: str, password: str) -> User:
-    user = db.query(User).filter(User.email == email).first()
-    if not user or not verify_password(password, user.hashed_password):
+    normalized_email = email.strip().lower()
+    user = db.query(User).filter(User.email == normalized_email).first()
+    if not user or not verify_password(password, user.hashed_password) or not user.is_active:
         raise AuthError("Invalid email or password.")
     return user
 

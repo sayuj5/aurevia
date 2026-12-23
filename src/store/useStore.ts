@@ -9,6 +9,7 @@ interface AuthUser {
   id?: string
   email: string
   role: AuthRole
+  mustChangePassword?: boolean
 }
 
 interface CaseSlice {
@@ -30,7 +31,8 @@ interface AuthSessionSlice {
   user: AuthUser | null
   isAuthenticated: boolean
   isHydrating: boolean
-  login: (email: string, role: string, id?: string) => void
+  login: (email: string, role: string, id?: string, mustChangePassword?: boolean) => void
+  setMustChangePassword: (value: boolean) => void
   logout: () => void
   hydrateSession: () => Promise<void>
 }
@@ -88,12 +90,17 @@ export const useStore = create<AppStoreState>((set) => ({
       notifications: state.notifications.map((n) => ({ ...n, read: true })),
     })),
 
-  login: (email, role, id) =>
+  login: (email, role, id, mustChangePassword = false) =>
     set({
-      user: { id, email, role: normalizeRole(role) },
+      user: { id, email, role: normalizeRole(role), mustChangePassword },
       isAuthenticated: true,
       isHydrating: false,
     }),
+
+  setMustChangePassword: (value) =>
+    set((state) => ({
+      user: state.user ? { ...state.user, mustChangePassword: value } : null,
+    })),
 
   logout: () => {
     clearAuthToken()
@@ -113,13 +120,31 @@ export const useStore = create<AppStoreState>((set) => ({
       return
     }
     try {
-      const me = await apiFetch<{ id: string; email: string; role: string }>('/users/me')
+      const me = await apiFetch<{
+        id: string
+        email: string
+        role: string
+        must_change_password?: boolean
+      }>('/users/me')
       set({
-        user: { id: me.id, email: me.email, role: normalizeRole(me.role) },
+        user: {
+          id: me.id,
+          email: me.email,
+          role: normalizeRole(me.role),
+          mustChangePassword: Boolean(me.must_change_password),
+        },
         isAuthenticated: true,
         isHydrating: false,
       })
-    } catch {
+    } catch (err) {
+      if (err instanceof Error && err.message.toLowerCase().includes('password change required')) {
+        set({
+          user: { email: '', role: null, mustChangePassword: true },
+          isAuthenticated: true,
+          isHydrating: false,
+        })
+        return
+      }
       clearAuthToken()
       set({ user: null, isAuthenticated: false, isHydrating: false })
     }

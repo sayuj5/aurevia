@@ -27,16 +27,25 @@ export function PatientLogin() {
     setIsSubmitting(true)
     try {
       const normalizedEmail = email.trim().toLowerCase()
-      const data = await apiFetch<{ access_token: string; role: string }>('/auth/login', {
+      const data = await apiFetch<{
+        access_token: string
+        role: string
+        must_change_password?: boolean
+      }>('/auth/login', {
         method: 'POST',
         body: JSON.stringify({ email: normalizedEmail, password }),
       })
 
       setAuthToken(data.access_token)
-      login(normalizedEmail, data.role)
+      login(normalizedEmail, data.role, undefined, Boolean(data.must_change_password))
+
+      if (data.must_change_password) {
+        navigate('/change-password', { replace: true })
+        return
+      }
 
       if (data.role === 'citizen') {
-        navigate('/assessment', { replace: true })
+        navigate('/patient/dashboard', { replace: true })
         return
       }
 

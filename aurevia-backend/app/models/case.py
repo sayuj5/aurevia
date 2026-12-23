@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import String, DateTime, Float, Boolean, ForeignKey, JSON
+from sqlalchemy import String, DateTime, Boolean, ForeignKey, JSON, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.database import Base
@@ -25,6 +25,7 @@ class Case(Base):
     risk_assessments = relationship("RiskAssessment", back_populates="case_ref", cascade="all, delete-orphan")
     alerts = relationship("Alert", back_populates="case_ref", cascade="all, delete-orphan")
     follow_ups = relationship("FollowUp", back_populates="case_ref", cascade="all, delete-orphan")
+    clinical_notes = relationship("ClinicalNote", back_populates="case_ref", cascade="all, delete-orphan")
 
 
 class Assessment(Base):
@@ -65,8 +66,15 @@ class Alert(Base):
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     case_id: Mapped[str] = mapped_column(ForeignKey("cases.id"), index=True, nullable=False)
+    assessment_id: Mapped[str] = mapped_column(ForeignKey("assessments.id"), unique=True, index=True, nullable=True)
+    tier: Mapped[str] = mapped_column(String, default="high", server_default="high", nullable=False)
+    status: Mapped[str] = mapped_column(String, default="new", server_default="new", nullable=False) # new, acknowledged, resolved
     message: Mapped[str] = mapped_column(String, nullable=False)
     is_read: Mapped[bool] = mapped_column(Boolean, default=False)
+    acknowledged_by: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=True)
+    acknowledged_at: Mapped[datetime] = mapped_column(DateTime, nullable=True)
+    resolved_by: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=True)
+    resolved_at: Mapped[datetime] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     case_ref = relationship("Case", back_populates="alerts")
@@ -77,8 +85,26 @@ class FollowUp(Base):
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     case_id: Mapped[str] = mapped_column(ForeignKey("cases.id"), index=True, nullable=False)
+    created_by: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True, nullable=True)
     scheduled_for: Mapped[datetime] = mapped_column(DateTime, nullable=False)
-    status: Mapped[str] = mapped_column(String, default="pending") # pending, completed, missed, disengaged
+    status: Mapped[str] = mapped_column(String, default="scheduled", server_default="scheduled", nullable=False) # scheduled, completed, cancelled, missed
+    notes: Mapped[str] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
     case_ref = relationship("Case", back_populates="follow_ups")
+    creator = relationship("User", foreign_keys=[created_by])
+
+
+class ClinicalNote(Base):
+    __tablename__ = "clinical_notes"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    case_id: Mapped[str] = mapped_column(ForeignKey("cases.id"), index=True, nullable=False)
+    author_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True, nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+    case_ref = relationship("Case", back_populates="clinical_notes")
+    author = relationship("User", foreign_keys=[author_id])

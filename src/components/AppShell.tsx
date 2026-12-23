@@ -9,17 +9,26 @@ import {
   Bell,
   ShieldCheck,
   LogOut,
+  ClipboardCheck,
+  BookOpen,
+  MessageCircle,
+  History,
 } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { IS_DEMO_MODE } from '../api/client'
 import { mockNotifications } from '../data/mockUsers'
 const NAV_ITEMS = [
+  { to: '/patient/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['citizen'] },
+  { to: '/assessment', label: 'New Check-in', icon: ClipboardCheck, roles: ['citizen'] },
+  { to: '/journal', label: 'Journal', icon: BookOpen, roles: ['citizen'] },
+  { to: '/chat', label: 'Support Chat', icon: MessageCircle, roles: ['citizen'] },
   { to: '/dashboard', label: 'Triage Queue', icon: LayoutDashboard, roles: ['counselor', 'doctor', 'police', 'admin'] },
   { to: '/cases', label: 'Case Management', icon: FolderKanban, roles: ['counselor', 'doctor', 'police', 'admin'] },
   { to: '/analytics', label: 'Analytics', icon: BarChart3, roles: ['counselor', 'doctor', 'police', 'admin'] },
   { to: '/map', label: 'Incident Map', icon: Map, roles: ['counselor', 'doctor', 'police', 'admin'] },
   { to: '/notifications', label: 'Notifications', icon: Bell, roles: ['counselor', 'doctor', 'police', 'admin'] },
   { to: '/admin', label: 'Admin', icon: ShieldCheck, roles: ['admin'] },
+  { to: '/admin/audit-logs', label: 'Audit Logs', icon: History, roles: ['admin'] },
 ]
 
 export function AppShell() {
@@ -41,9 +50,42 @@ export function AppShell() {
     navigate('/')
   }
 
+  const visibleNavItems = NAV_ITEMS.filter((item) => user?.role && item.roles.includes(user.role))
+
   return (
-    <div className="min-h-screen bg-[var(--color-paper)] flex">
-      <aside className="w-60 shrink-0 border-r border-[var(--color-border)] bg-white/40 flex flex-col">
+    <div className="min-h-screen bg-[var(--color-paper)] flex flex-col md:flex-row">
+      {/* Mobile Header & Navigation */}
+      <header className="md:hidden border-b border-[var(--color-border)] bg-white/60 px-4 py-3 space-y-2.5">
+        <div className="flex items-center justify-between">
+          <img src="/aurevia-logo.png" alt="Aurevia" className="h-9 w-auto object-contain" />
+          <button
+            onClick={handleLogout}
+            className="flex items-center gap-1.5 text-xs text-[var(--color-ink-soft)] hover:text-[var(--color-brick)]"
+          >
+            <LogOut className="w-3.5 h-3.5" /> Sign out
+          </button>
+        </div>
+        <nav className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          {visibleNavItems.map(({ to, label, icon: Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              className={({ isActive }) =>
+                `shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                  isActive
+                    ? 'bg-[var(--color-ink)] text-white'
+                    : 'bg-white/70 text-[var(--color-ink-soft)] border border-[var(--color-border)]'
+                }`
+              }
+            >
+              <Icon className="w-3.5 h-3.5" />
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+      </header>
+
+      <aside className="hidden md:flex w-60 shrink-0 border-r border-[var(--color-border)] bg-white/40 flex-col">
         <div className="px-5 py-6 flex items-center gap-2">
           <img src="/aurevia-logo.png" alt="Aurevia" className="h-16 w-auto object-contain" />
           

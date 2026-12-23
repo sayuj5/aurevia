@@ -92,6 +92,8 @@ def _get_authorized_recipients_for_case(
 
 
 def _is_user_authorized_for_case(user: User, case_obj: Case) -> bool:
+    if not user.is_active or user.must_change_password:
+        return False
     if user.role == "admin":
         return True
     if user.role in _STAFF_ROLES and case_obj.assigned_to == user.id:
@@ -160,14 +162,14 @@ def _extract_ws_token(websocket: WebSocket) -> Optional[str]:
 
 
 async def verify_token_and_get_user_id(token: Optional[str], db: Session) -> Optional[str]:
-    """Verify JWT signature/expiry and confirm the user exists in the database."""
+    """Verify JWT signature/expiry and confirm the user exists and is active in the database."""
     if not token:
         return None
     user_id = decode_access_token(token)
     if not user_id:
         return None
     user = db.query(User).filter(User.id == user_id).first()
-    if not user:
+    if not user or not user.is_active or user.must_change_password:
         return None
     return user.id
 

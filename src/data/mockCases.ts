@@ -17,6 +17,13 @@ export interface CaseRecord {
   lat: number
   lng: number
   featureAttribution: { feature: string; contribution: number }[]
+  is_crisis?: boolean
+  assigned_to_name?: string | null
+  assigned_to_active?: boolean | null
+  assessment_count?: number
+  created_at?: string | null
+  updated_at?: string | null
+  scoring_note?: string | null
 }
 
 export const tierMeta: Record<Tier, { label: string; color: string; range: string }> = {

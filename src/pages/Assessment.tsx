@@ -1,8 +1,16 @@
 import { useState } from 'react'
-import { ArrowLeft, ArrowRight, Mic, Type, Check } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ArrowLeft, ArrowRight, Mic, Type, Check, ShieldAlert, RotateCcw } from 'lucide-react'
 import { apiFetch } from '../api/client'
+import {
+  CHECK_IN_QUESTIONS,
+  getSupportRecommendations,
+  getTierBadgeStyle,
+  type AssessmentSubmitResponse,
+} from '../api/patient'
 import { VoiceRecorder } from '../components/VoiceRecorder'
 import { Button } from "@/components/ui/button";
+import { useStore } from '../store/useStore'
 // translation dictionary
 const translations = {
   en: {
@@ -71,16 +79,11 @@ type Language = 'en' | 'hi' | 'bn';
 
 type InputMode = 'voice' | 'text' | null
 
-const CHECK_IN_QUESTIONS = [
-  'How have you been feeling since we last spoke?',
-  'Have you felt safe in your surroundings this week?',
-  'Is there anything happening right now that feels urgent?',
-]
-
 const steps = ['consent', 'mode', 'checkin', 'incident', 'done'] as const
 type Step = (typeof steps)[number]
 
 export function Assessment() {
+  const user = useStore((state) => state.user)
   const [lang, setLang] = useState<Language>('en');
   const t = translations[lang];
   const [step, setStep] = useState<Step>('consent')
@@ -90,12 +93,14 @@ export function Assessment() {
   const [questionIndex, setQuestionIndex] = useState(0)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState('')
+  const [result, setResult] = useState<AssessmentSubmitResponse | null>(null)
 
   const submitAssessment = async () => {
+    if (isSubmitting) return
     setSubmitError('')
     setIsSubmitting(true)
     try {
-      await apiFetch('/assessment', {
+      const response = await apiFetch<AssessmentSubmitResponse>('/assessment', {
         method: 'POST',
         body: JSON.stringify({
           responses: answers.filter((a) => a.trim() !== ''),
@@ -103,12 +108,23 @@ export function Assessment() {
           language: lang,
         }),
       })
+      setResult(response)
       goNext()
     } catch (e) {
       setSubmitError(e instanceof Error ? e.message : 'Failed to submit assessment. Please try again.')
     } finally {
       setIsSubmitting(false)
     }
+  }
+
+  const resetAssessment = () => {
+    setStep('consent')
+    setMode(null)
+    setAnswers(['', '', ''])
+    setIncidentNote('')
+    setQuestionIndex(0)
+    setSubmitError('')
+    setResult(null)
   }
 
   const idx = steps.indexOf(step)
@@ -318,19 +334,112 @@ export function Assessment() {
             </div>
           )}
 
-          {step === 'done' && (
-            <div className="text-center">
-              <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-sage)]/15 text-[var(--color-sage)]">
-                <Check className="w-7 h-7" />
+          {step === 'done' && result && (() => {
+            const tierStyle = getTierBadgeStyle(result.tier)
+            const recommendations = getSupportRecommendations(result.tier, result.is_crisis)
+            const showCrisis = result.is_crisis || result.tier === 'critical' || result.tier === 'high'
+            const dashboardHref = user?.role === 'citizen' ? '/patient/dashboard' : '/dashboard'
+
+            return (
+              <div className="space-y-6">
+                <div className="text-center">
+                  <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--color-sage)]/15 text-[var(--color-sage)]">
+                    <Check className="w-6 h-6" />
+                  </div>
+                  <h1 className="font-display text-3xl font-medium mb-2 text-[var(--color-ink)]">
+                    {t.completeTitle}
+                  </h1>
+                  <p className="text-sm text-[var(--color-ink-soft)] leading-relaxed">
+                    {t.completeBody}
+                  </p>
+                </div>
+
+                {/* Actual Backend Risk Result */}
+                <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-paper-dim)]/60 p-5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--color-ink-soft)]">
+                        Reference {result.code}
+                      </p>
+                      <p className="text-sm font-medium text-[var(--color-ink)] mt-0.5">
+                        Triage Score: <span className="font-mono">{result.score}/100</span>
+                      </p>
+                    </div>
+                    <span
+                      className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${tierStyle.badgeClass}`}
+                    >
+                      {tierStyle.label} Risk
+                    </span>
+                  </div>
+
+                  {result.scoring_note && (
+                    <p className="text-xs text-[var(--color-ink-soft)]">
+                      {result.scoring_note}
+                    </p>
+                  )}
+
+                  <p className="text-[11px] text-[var(--color-ink-soft)] border-t border-[var(--color-border)] pt-2">
+                    This automated triage score is a support aid and is not a clinical diagnosis.
+                  </p>
+                </div>
+
+                {/* Crisis / Urgent Support Indicator */}
+                {showCrisis && (
+                  <div className="rounded-2xl border border-[var(--color-brick)]/40 bg-[var(--color-brick)]/10 p-4 flex items-start gap-3">
+                    <ShieldAlert className="w-5 h-5 text-[var(--color-brick)] shrink-0 mt-0.5" />
+                    <div className="text-xs text-[var(--color-ink)] space-y-1">
+                      <p className="font-semibold text-[var(--color-brick)]">
+                        Urgent Support Guidance
+                      </p>
+                      <p>
+                        If you feel unsafe or need immediate help, please call Tele-MANAS at{' '}
+                        <span className="font-mono font-semibold">14416</span> or emergency services at{' '}
+                        <span className="font-mono font-semibold">112</span>.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Next Steps */}
+                <div className="space-y-2">
+                  <p className="text-xs font-medium text-[var(--color-ink)]">Recommended next steps</p>
+                  <ul className="space-y-1 text-xs text-[var(--color-ink-soft)] list-disc pl-4">
+                    {recommendations.map((rec, i) => (
+                      <li key={i}>{rec}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                {/* Navigation Actions */}
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={resetAssessment}
+                    className="inline-flex items-center gap-2 rounded-full border border-[var(--color-border)] bg-white px-5 py-2.5 text-xs font-medium text-[var(--color-ink)] hover:border-[var(--color-sage)] transition-colors"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" /> Start another check-in
+                  </button>
+
+                  <div className="flex flex-wrap gap-2">
+                    {result.assessment_id && user?.role === 'citizen' && (
+                      <Link
+                        to={`/patient/assessments/${result.assessment_id}`}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-white px-4 py-2.5 text-xs font-medium text-[var(--color-ink)] hover:border-[var(--color-sage)]"
+                      >
+                        View details
+                      </Link>
+                    )}
+                    <Link
+                      to={dashboardHref}
+                      className="inline-flex items-center gap-2 rounded-full bg-[var(--color-ink)] text-white px-5 py-2.5 text-xs font-medium hover:bg-[var(--color-sage)] transition-colors"
+                    >
+                      Go to Dashboard <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+                </div>
               </div>
-              <h1 className="font-display text-3xl font-medium mb-3 text-[var(--color-ink)]">
-                {t.completeTitle}
-              </h1>
-              <p className="text-[var(--color-ink-soft)] leading-relaxed">
-                {t.completeBody}
-              </p>
-            </div>
-          )}
+            )
+          })()}
           </div>
         </div>
       </main>

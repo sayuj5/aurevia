@@ -49,7 +49,7 @@ export function PatientRegister() {
 
       setAuthToken(tokenRes.access_token)
       login(normalizedEmail, tokenRes.role)
-      navigate('/assessment', { replace: true })
+      navigate('/patient/dashboard', { replace: true })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Registration failed. Please try again.')
     } finally {
