@@ -1,44 +1,67 @@
 # Contributing to Aurevia
 
-Thank you for your interest in contributing to Aurevia! 
+Thank you for contributing to **Aurevia** (Team **Neural.Nexus**, Team ID **123223**).
 
-## Development Workflow
+## Prerequisites
 
-1. **Fork and Clone**: Fork the repository and clone it locally.
-2. **Setup**: Follow the installation instructions in the `README.md` to set up the frontend, backend, and AI service.
-3. **Branch**: Create a new branch for your feature or bug fix.
-4. **Develop**: Write your code, adhering to our code quality standards.
-5. **Test**: Run the test suites for the respective services.
-6. **Submit**: Open a Pull Request against the `develop` branch.
+- **Node.js** 20+ and `npm`
+- **Python** 3.12 (`aurevia-backend/` and optional `ai-service/`)
+- **Git**
 
-## Branching Strategy
-We use a standard feature-branch workflow:
-- `main` / `master`: Stable release branch.
-- `develop`: Integration branch for active development.
-- `feature/<name>`: New features.
-- `bugfix/<name>`: Bug fixes.
-- `docs/<name>`: Documentation updates.
+## Repository & Branching Strategy
 
-## Pull Requests
-- Base your PR against the `develop` branch.
-- Keep PRs focused on a single feature or fix.
-- Provide a clear description of the changes.
-- Ensure all tests pass before requesting a review.
+- `main` — Baseline / stable reference
+- `develop` — Active integration and release branch (target all Pull Requests here)
+- `feature/<name>`, `bugfix/<name>`, `docs/<name>` — Short-lived working branches off `develop`
 
-## Commit Conventions
-Please write clear, concise commit messages. While we don't strictly enforce a format, prefixing with the area (e.g., `frontend:`, `backend:`, `ai:`, `docs:`) is highly encouraged.
+## Local Setup
 
-## Code Quality
-- **Frontend**: Run `npm run lint` (uses Oxlint).
-- **Backend/AI**: Follow PEP 8 guidelines. Use type hints where appropriate.
+1. Clone `https://github.com/sayuj5/aurevia.git` and check out `develop`.
+2. **Frontend (root):**
+   ```powershell
+   npm install
+   Copy-Item .env.example .env
+   npm run dev
+   ```
+3. **Backend (`aurevia-backend/`):**
+   ```powershell
+   cd aurevia-backend
+   python -m venv .venv
+   .\.venv\Scripts\pip.exe install -r requirements.txt
+   Copy-Item .env.example .env
+   .\.venv\Scripts\alembic.exe upgrade head
+   .\.venv\Scripts\uvicorn.exe app.main:app --reload --port 8000
+   ```
 
-## Testing Expectations
-- Write tests for new features.
-- For the backend, use `pytest` (e.g., `pytest app/tests -v`). Tests run against an isolated in-memory DB and mock external calls.
-- Do not introduce regressions.
+## Coding Conventions
 
-## Documentation Expectations
-Update `README.md` and related documentation files if you change core architecture, add dependencies, or modify setup instructions.
+- **Frontend (`src/`):** TypeScript strict mode, React 19 functional components, Tailwind CSS, Zustand (`useStore.ts`), and TanStack React Query. Never hardcode backend URLs; use `apiFetch` in `src/api/client.ts`. Run `npm run lint` (`oxlint`) and `npm run build` (`tsc -b && vite build`).
+- **Backend (`aurevia-backend/`):** FastAPI routers, Pydantic v2 schemas, SQLAlchemy 2.0 ORM models, and centralized JWT/RBAC dependencies (`app/api/deps.py`). Never trust client-supplied `user_id`, `role`, or `author_id`.
 
-## Security Expectations
-Do not commit secrets, API keys, or `.env` files. Ensure any new dependencies do not introduce known security vulnerabilities.
+## Testing Requirements
+
+- Run the full backend test suite before opening a PR:
+  ```powershell
+  cd aurevia-backend
+  .\.venv\Scripts\python.exe -m pytest -q
+  ```
+- Tests must use isolated in-memory SQLite fixtures (`conftest.py`) and mock external providers. Never run tests against production Supabase.
+- Add regression tests for any new endpoint, authorization rule, or bug fix.
+
+## Database Migration Rules
+
+- All schema changes must go through Alembic (`aurevia-backend/alembic/versions/`).
+- Verify both `alembic upgrade head` and `alembic downgrade -1` against a disposable local database before submitting a PR.
+- Never modify already-applied production migrations.
+
+## Pull Request & Commit Conventions
+
+- Target `develop` with focused, single-purpose PRs.
+- Use Conventional Commits where practical (e.g., `feat(backend): ...`, `fix(frontend): ...`, `docs: ...`).
+- Update `README.md` or `Architecture.md` when changing routes, models, or environment variables.
+
+## Security & Privacy Requirements
+
+- Never commit `.env`, credentials, API keys, JWTs, `.db` files, `.dump` backups, or audio recordings.
+- Never log clinical note content, assessment answers, or passwords; use `audit_service.py` for sanitized audit events.
+- Never present automated triage scores or fallback chat guidance as a clinical diagnosis.

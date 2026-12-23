@@ -1,151 +1,206 @@
 # Aurevia
 
-AI-Powered Dynamic Mental Health Monitoring and Distress Prediction System for Victims of Atrocities.
+Role-based mental health check-in, distress triage, and clinical case-management platform built for vulnerable populations.
 
-**Hackathon Context:** Built as part of CodeSprint 2026.
+**Team:** Neural.Nexus (Team ID: **123223**) · **Branch:** `develop`
 
-> **Disclaimer:** Aurevia is a decision-support and monitoring system. It is **not** a replacement for qualified mental-health professionals or emergency services.
+> **Safety & Clinical Disclaimer:** Automated triage is a support aid and not a clinical diagnosis. Aurevia is not a replacement for qualified mental-health professionals or emergency services. A low automated score never guarantees that a person is safe.
 
-## Problem Statement
-- **Problem Statement ID:** 26094
-- **Organization:** Ministry of Social Justice and Empowerment (MoSJE)
-- **Department:** Department of Social Justice and Empowerment
-- **Category:** Software
-- **Theme:** MedTech / BioTech / HealthTech
+---
 
-### Overview
-Aurevia addresses the critical need for mental health monitoring and distress prediction for vulnerable populations, including:
-- Victims of rape and gang rape
-- Victims of murder, grievous hurt, and arson
-- Witnesses facing intimidation or threats
-- Families affected by caste-based violence
-- Beneficiaries receiving relief, compensation, rehabilitation, and protection under the Scheduled Castes and Scheduled Tribes (Prevention of Atrocities) Act, 1989.
+## 1. Problem Statement & Objectives
 
-## Our Solution
-Aurevia provides an intelligent companion, automated case prioritization, and real-time risk alerts to empower support workers and provide a safe space for victims. It utilizes a secure backend, an AI-powered intelligence service, and a responsive frontend to deliver a comprehensive monitoring system.
+- **Problem Statement ID:** 26094 — Ministry of Social Justice and Empowerment (MoSJE), Department of Social Justice and Empowerment (Software / HealthTech)
+- **Target Beneficiaries:** Victims of violence/atrocities, witnesses facing intimidation, affected families, and beneficiaries receiving protection and rehabilitation under the Scheduled Castes and Scheduled Tribes (Prevention of Atrocities) Act, 1989.
 
-## ✨ Features
-- **Secure Authentication & Profiling:** JWT-based secure access for users and caseworkers.
-- **Journaling & Mood Tracking:** Users can safely log their thoughts and feelings.
-- **AI Chat Companion:** Conversational support with a built-in safety layer.
-- **AI Intelligence Service:** Advanced NLP analysis, distress prediction, and audio feature extraction.
-- **Real-Time Risk Alerts & Automated Prioritization:** Identifying high-risk cases for immediate review.
+**Objectives:**
+1. Provide a private, multilingual (`en`, `hi`, `bn`) check-in, journaling, and supportive chat portal for citizens/patients.
+2. Persist structured risk assessments and flag high/critical distress for rapid human review.
+3. Enforce strict role-based isolation across `citizen`, `counselor`, `doctor`, `police`, and `admin` workflows.
+4. Maintain an immutable administrative audit trail without logging sensitive clinical content or credentials.
 
-## Architecture
+---
 
-Aurevia is composed of a microservices architecture separating the core backend, AI intelligence, and frontend UI.
+## 2. Core Features & Role Workflows
 
-```mermaid
-graph TD
-    Client[Web Frontend - React] -->|HTTPS/REST| Backend[Aurevia Core Backend - FastAPI]
-    Backend -->|Database Queries| DB[(Database - Postgres/SQLite)]
-    Backend -->|Internal REST/RPC| AIService[AI Intelligence Service - FastAPI]
-    AIService --> Models[Local AI Models]
+### Patient / Citizen Workflow (`/patient/dashboard`)
+- Secure registration and JWT login (`citizen` role only on self-registration).
+- Multilingual Check-in (`/assessment` in English, Hindi, Bengali) with immediate display of backend triage score, risk tier, `scoring_note`, crisis guidance, and non-diagnostic disclaimer.
+- Assessment History & Detail (`/patient/dashboard`, `/patient/assessments/:id`) scoped strictly to the authenticated patient.
+- Private Journal (`/journal`) with mood tracking (`1–10`) and entry management.
+- Support Chat (`/chat`) with persisted `ChatSession` history and a ₹0/month deterministic supportive fallback when external AI is unconfigured/unavailable.
+
+### Clinical & Support Staff Workflow (`/dashboard`, `/cases`, `/notifications`)
+- **Triage Queue (`/dashboard`):** Assigned case counts, risk-tier breakdowns, crisis indicators, scheduled/overdue follow-ups, and WebSocket live status.
+- **Case Management (`/cases`):** Status updates (`open`, `in_review`, `closed`) and case reports.
+- **Case Report (`/cases/:id/report`):** Patient assessment history, feature attribution, case alerts, follow-up scheduling/status, and **Clinical Interaction Notes** (restricted to assigned `counselor`, `doctor`, and `admin`; `police` and `citizen` are excluded).
+- **Alerts & Escalations (`/notifications`):** View, filter, acknowledge, and resolve `high`/`critical` alerts for authorized cases.
+
+### Administrator Workflow (`/admin`, `/admin/audit-logs`)
+- **Operational Overview:** Live counts for total users, active/inactive staff, total/unassigned cases, cases assigned to inactive staff, new alerts, and overdue follow-ups.
+- **Staff Lifecycle:** Provision `counselor`, `doctor`, and `police` accounts with one-time cryptographically random temporary passwords and forced password rotation on first login (`/change-password`). Activate/deactivate staff (immediately revoking existing JWTs and WebSockets) with last-admin protection.
+- **Case Assignment:** Assign, reassign, and unassign cases to active staff, with clear visibility when a case is held by an inactive staff member.
+- **Audit Logs (`/admin/audit-logs`):** Filterable, paginated, append-only audit trail with recursive sanitization of sensitive fields.
+
+---
+
+## 3. System Architecture & Tech Stack
+
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS, Zustand, TanStack React Query, Lucide Icons, Recharts.
+- **Core Backend (`aurevia-backend/`):** Python 3.12, FastAPI, SQLAlchemy 2.0, Alembic, Pydantic v2, Passlib/bcrypt, `python-jose` JWT, `httpx`.
+- **Database:** PostgreSQL 17 (Supabase Mumbai, production) / SQLite (local development & isolated tests).
+- **Optional AI Inference (`ai-service/`):** Separate local FastAPI service (Hugging Face DistilBERT, Sentence Transformers, Whisper Tiny) — not deployed on Render Free.
+
+See [Architecture.md](Architecture.md) for full diagrams, routes, models, and security boundaries.
+
+---
+
+## 4. AI & Assessment Methodology
+
+Aurevia clearly separates three modes:
+1. **Rule-Based Assessment (Active Default when `AI_INFERENCE_REQUIRED=false`):** `POST /assessment` applies weighted keyword/heuristic triage (`scoring_engine.py`) with a crisis-keyword override (`score >= 85`, `tier = critical`) and labels responses as `analysis_mode: "rule_based"`, `ai_available: false`.
+2. **Optional External / Local AI Providers:**
+   - `/assessment` can call a self-hosted `ai-service` (`AI_SERVICE_URL` + `X-API-Key`).
+   - `/chat` optionally calls Anthropic Messages API (`AI_API_KEY`); if unconfigured or returning an error (`401`, timeout, `5xx`), `/chat` transparently falls back to deterministic supportive guidance (`[Automated Supportive Guidance — External AI unavailable]`) while preserving crisis detection (`14416` / `112`).
+3. **Future Offline LLM Integration:** Planned as a future enhancement behind `ai_service.py`.
+
+---
+
+## 5. Privacy, Security & Multilingual Support
+
+- **Database-Backed Auth:** Every HTTP and WebSocket request validates `is_active` and `must_change_password` from the database.
+- **Strict Data Isolation:** Citizens access only their own assessments/journals/chat sessions; `counselor`/`doctor`/`police` access only assigned cases; `police` cannot access clinical notes.
+- **Multilingual UI:** Check-in interface supports English (`en`), Hindi (`hi`), and Bengali (`bn`); crisis keyword detection covers English, Hindi, Hinglish, and Bengali.
+
+---
+
+## 6. Screenshots & Assets
+
+- Application brand mark: `public/aurevia-logo.png` *(no captured UI screenshot PNGs are stored in the repository)*.
+
+---
+
+## 7. Project Directory Structure
+
+```text
+aurevia/
+├── src/                        # React 19 + TypeScript frontend
+│   ├── api/                    # Typed API clients (client, patient, cases, staffWorkflow, admin)
+│   ├── components/             # AppShell, ProtectedRoute, TideLine, VoiceRecorder, UI primitives
+│   ├── hooks/                  # useTriageWebSocket
+│   ├── pages/                  # Patient, Staff, Clinical, and Admin views
+│   └── store/                  # Zustand auth/session/case store
+├── aurevia-backend/            # FastAPI core backend
+│   ├── alembic/versions/       # 5 Alembic migrations through 9e4b1c2d3a5f (head)
+│   └── app/                    # api/, core/, db/, middleware/, models/, schemas/, services/, tests/
+├── ai-service/                 # Optional local HF/Whisper inference service (not deployed on Free tier)
+├── docs/                       # Deployment, model setup, and safety guides
+├── render.yaml                 # Render Free backend blueprint
+├── vercel.json                 # Vercel SPA rewrite configuration
+├── README.md
+├── Architecture.md
+├── CODE_OF_CONDUCT.md
+├── CONTRIBUTING.md
+└── LICENSE.md
 ```
 
-## Navigation Graph
+---
 
-```mermaid
-graph TD
-    User([User]) --> Login[Login / Registration]
-    Login --> Dashboard[Main Dashboard]
-    Dashboard --> Journal[Journaling System]
-    Dashboard --> Chat[AI Chat Companion]
-    Journal --> BackendAPI[Backend API]
-    Chat --> BackendAPI
-    BackendAPI --> Auth{Auth & Validation}
-    Auth --> DB[(Database)]
-    Auth --> AIService[AI Intelligence Service]
-    AIService --> RiskEval{Risk Evaluation}
-    RiskEval --> DB
-    RiskEval --> Response[Frontend Notification/Response]
+## 8. Prerequisites & Local Installation
+
+**Prerequisites:** Node.js 20+, Python 3.12, Git.
+
+### Backend Setup (`aurevia-backend/`)
+```powershell
+cd aurevia-backend
+python -m venv .venv
+.\.venv\Scripts\pip.exe install -r requirements.txt
+Copy-Item .env.example .env
+.\.venv\Scripts\alembic.exe upgrade head
+.\.venv\Scripts\uvicorn.exe app.main:app --reload --port 8000
 ```
 
-## Tech Stack
-- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS, Zustand, React Query, Recharts, Leaflet.
-- **Backend Core:** Python 3.12, FastAPI, SQLAlchemy, Alembic, SQLite/PostgreSQL, JWT, Passlib.
-- **AI Service:** Python 3.12, FastAPI, Transformers (Hugging Face), PyTorch.
-
-## 📁 Folder Structure
-
-```
-Aurevia/
-├── ai-service/             # AI Intelligence Layer (NLP, Audio, Risk Prediction)
-│   ├── app/
-│   │   ├── api/            # API endpoints
-│   │   ├── audio/          # Audio pipeline
-│   │   ├── core/           # Configuration
-│   │   ├── intelligence/   # Prediction & ML logic
-│   │   ├── models/         # Model management and downloading
-│   │   ├── nlp/            # Text analysis pipeline
-│   │   ├── schemas/        # Pydantic schemas
-│   │   └── storage/        # Storage management
-│   ├── data/               # Local data/caches
-│   └── tests/              # AI service tests
-├── aurevia-backend/        # Core Backend (Auth, Journal, Chat)
-│   ├── alembic/            # Database migrations
-│   ├── app/
-│   │   ├── api/            # API endpoints
-│   │   ├── cache/          # Caching layer
-│   │   ├── core/           # Security and config
-│   │   ├── db/             # Database connection
-│   │   ├── middleware/     # Request logging/error handling
-│   │   ├── models/         # SQLAlchemy ORM models
-│   │   ├── schemas/        # Pydantic schemas
-│   │   ├── services/       # Business logic
-│   │   └── tests/          # Backend tests
-├── src/                    # Frontend React Source
-│   ├── api/                # API integration
-│   ├── assets/             # Static assets
-│   ├── components/         # Reusable UI components
-│   ├── data/               # Mock/static data
-│   ├── hooks/              # Custom React hooks
-│   ├── lib/                # Utilities
-│   ├── pages/              # Application views
-│   └── store/              # Zustand state management
-├── public/                 # Public static files
-├── docs/                   # Documentation files
-└── package.json            # Frontend dependencies
-```
-
-## Installation & Configuration
-
-### Frontend
-```bash
+### Frontend Setup (Repository Root)
+```powershell
 npm install
+Copy-Item .env.example .env
 npm run dev
 ```
 
-### Core Backend (`aurevia-backend/`)
-```bash
+---
+
+## 9. Environment Variable Reference (Placeholders Only)
+
+### Frontend (`.env` / Vercel)
+| Variable | Purpose | Example / Production |
+| :--- | :--- | :--- |
+| `VITE_API_BASE_URL` | Core FastAPI backend URL (no trailing slash) | `http://localhost:8000` / `https://aurevia-backend-cpmo.onrender.com` |
+| `VITE_WS_BASE_URL` | Optional WebSocket URL (derived automatically if omitted) | `wss://aurevia-backend-cpmo.onrender.com` |
+| `VITE_DEMO_MODE` | Enables static demo data (`false` in production) | `false` |
+
+### Backend (`aurevia-backend/.env` / Render)
+| Variable | Purpose |
+| :--- | :--- |
+| `ENVIRONMENT` | `development` or `production` |
+| `DEBUG` | `true` (dev) or `false` (prod) |
+| `DATABASE_URL` | SQLite (`sqlite:///./aurevia.db`) or PostgreSQL (`postgresql://...`) |
+| `SECRET_KEY` | JWT signing key (`>= 32` random characters in production) |
+| `CORS_ORIGINS` | Comma-separated allowed origins (no `*` in production) |
+| `CORS_ORIGIN_REGEX` | Optional regex for preview origins |
+| `AI_INFERENCE_REQUIRED` | `false` for rule-based triage fallback |
+| `AI_SERVICE_URL` / `AI_SERVICE_API_KEY` | Optional external/local AI triage service |
+| `AI_API_KEY` | Optional Anthropic key for `/chat` (uses ₹0 fallback if unset) |
+| `REDIS_URL` | Optional Redis pub/sub URL (single-instance in-memory if blank) |
+
+---
+
+## 10. Testing & Development Commands
+
+```powershell
+# Backend tests (isolated in-memory SQLite)
 cd aurevia-backend
-python -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-uvicorn app.main:app --reload
+.\.venv\Scripts\python.exe -m pytest -q
+
+# Frontend checks
+npm run lint
+npm run build
 ```
 
-### AI Service (`ai-service/`)
-See the [Model Setup Guide](MODEL_SETUP.md) for detailed configuration, including Demo Mode vs Real AI Mode.
-```bash
-cd ai-service
-python -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-uvicorn app.main:app --reload
-```
+---
 
-## Project Members and Roles
-- **Sayuj:** AI/ML, Database, Audio AI, Object Storage, Notifications
-- **Ranak:** Messaging, Cache, Notifications, Workers / Background Processing
-- **Bhumika:** Backend and Authentication Security / Backend integration and testing
-- **Shinjini:** Frontend
-- **Swastika:** Backend and Authentication Security
+## 11. Deployment Architecture
 
-## Roadmap
-See [ROADMAP.md](ROADMAP.md) for completed and future work.
+| Layer | Platform | URL / Notes |
+| :--- | :--- | :--- |
+| **Frontend** | Vercel Hobby | `https://aurevia-ruddy.vercel.app` (track `develop`) |
+| **Backend** | Render Free | `https://aurevia-backend-cpmo.onrender.com` (`aurevia-backend/`, `/ready`) |
+| **Database** | Supabase Free | PostgreSQL 17 (Mumbai `ap-south-1`, Alembic head `9e4b1c2d3a5f`) |
+| **AI Service** | Local / Optional | Not deployed on Render Free |
 
-## License
-MIT License. See [LICENSE.md](LICENSE.md) for details.
+---
+
+## 12. Known Limitations & Future Roadmap
+
+- Voice mode in `Assessment.tsx` currently submits placeholder text rather than live transcribed audio.
+- `Analytics.tsx` `monthlyTrend` is static and `MapView.tsx` lacks geospatial coordinates.
+- `Notifications.tsx` refreshes via REST (`GET /alerts`) rather than live WebSocket alert pushes.
+- Render Free has ~30–60s cold starts; Redis is disabled (in-memory WebSocket only).
+- **Future Roadmap:** Live browser E2E suite, audio transcription upload to private object storage, offline local LLM chat integration, and real-time alert push. See [ROADMAP.md](ROADMAP.md).
+
+---
+
+## 13. Team Members & Responsibilities — Neural.Nexus (Team ID: 123223)
+
+- **Sayuj — Project Lead / AI & ML / Database:** Overall project coordination, AI/ML architecture, database design and management, audio AI integration, object storage, and notifications.
+- **Swastika — Backend & Authentication Security:** Backend development, authentication, and security implementation.
+- **Bhumika — Backend & Frontend Development:** Backend development, authentication/security collaboration, and frontend implementation and integration.
+- **Shinjini — Frontend Development:** Frontend implementation and user interface/workflow development.
+- **Ranak — Messaging, Cache & Notifications:** Messaging infrastructure, caching, and notification systems.
+- **Raina — Quality Assurance & Release Engineering:** Functional testing, regression testing, test documentation, cross-role workflow verification, release readiness validation, and documentation quality assurance.
+
+---
+
+## 14. Contributing & License
+
+- See [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+- Licensed under the **MIT License**. See [LICENSE.md](LICENSE.md).

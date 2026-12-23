@@ -1,29 +1,34 @@
-# Code of Conduct
+# Contributor Covenant Code of Conduct
 
 ## Our Pledge
 
-In the interest of fostering an open and welcoming environment, we as contributors and maintainers pledge to make participation in our project and our community a harassment-free experience for everyone, regardless of age, body size, disability, ethnicity, sex characteristics, gender identity and expression, level of experience, education, socio-economic status, nationality, personal appearance, race, religion, or sexual identity and orientation.
+We as members, contributors, and maintainers pledge to make participation in the **Aurevia** project (Team **Neural.Nexus**, Team ID **123223**) a harassment-free, safe, and welcoming experience for everyone, regardless of age, body size, visible or invisible disability, ethnicity, sex characteristics, gender identity and expression, level of experience, education, socio-economic status, nationality, personal appearance, caste, race, religion, or sexual identity and orientation.
 
 ## Expected Behavior
 
-- Use welcoming and inclusive language.
-- Be respectful of differing viewpoints and experiences.
-- Gracefully accept constructive criticism.
-- Focus on what is best for the community and the project.
-- Show empathy towards other community members.
+- Use welcoming, empathetic, and inclusive language.
+- Respect differing viewpoints, clinical/domain perspectives, and lived experiences.
+- Accept constructive feedback gracefully and focus on what is best for user safety and project quality.
+- Treat all discussions involving mental-health triage, crisis intervention, and survivor support with sensitivity and professionalism.
 
 ## Unacceptable Behavior
 
-- The use of sexualized language or imagery and unwelcome sexual attention or advances.
-- Trolling, insulting/derogatory comments, and personal or political attacks.
-- Public or private harassment.
-- Publishing others' private information, such as a physical or electronic address, without explicit permission.
-- Other conduct which could reasonably be considered inappropriate in a professional setting.
+- Harassment, intimidation, discrimination, or derogatory remarks in public or private channels.
+- Trolling, insulting comments, or personal/political attacks.
+- Sexualized language, imagery, or unwelcome attention.
+- Publishing or sharing private information, patient/test records, credentials, or personal contact details without explicit permission.
+- Bypassing security controls, exposing sensitive test data, or misrepresenting automated triage tools as clinical diagnoses.
 
-## Maintainer Responsibilities
+## Privacy and Confidentiality
 
-Project maintainers are responsible for clarifying the standards of acceptable behavior and are expected to take appropriate and fair corrective action in response to any instances of unacceptable behavior.
+Because Aurevia handles sensitive mental-health check-ins, journal entries, and case records:
+- Never include real patient data, audio recordings, production database snapshots, `.env` files, or API keys in issues, pull requests, screenshots, or logs.
+- Always use synthetic data for testing, demonstrations, and bug reports.
 
-## Reporting Concerns
+## Responsible Security Reporting
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be reported by contacting the project team. All complaints will be reviewed and investigated and will result in a response that is deemed necessary and appropriate to the circumstances.
+If you discover a security or privacy vulnerability in Aurevia, **do not** exploit it or disclose it publicly before maintainers can investigate. Report it privately to the project maintainers through the repository's security advisory or private maintainer contact listed in the GitHub repository (`https://github.com/sayuj5/aurevia`).
+
+## Enforcement Responsibilities
+
+Project maintainers are responsible for clarifying and enforcing these standards of acceptable behavior and will take appropriate, fair corrective action—including warning, temporary ban, or permanent removal of contributor access—in response to any unacceptable behavior.
